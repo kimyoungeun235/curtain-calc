@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>커튼 계산기</title>
+<style>
+:root{--bg:#f4f4f2;--card:#fff;--ink:#222426;--sub:#6d7075;--line:#dddcd8;--accent:#2f4858}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);padding:12px;line-height:1.5}
+main{max-width:520px;margin:0 auto}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px}
+button,input,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 2px;cursor:pointer}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav button{font-size:.85rem}
+.page{display:none}.page.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:12px}
+h2{font-size:1.05rem;margin-bottom:6px}
+label{display:block;font-size:.9rem;color:var(--sub);margin-top:12px}
+input,select{width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:1.1rem}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1;min-width:0}
+.result{margin-top:16px;padding-top:12px;border-top:2px solid var(--ink);font-size:2rem;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.85rem;color:var(--sub);text-align:right}
+#screen{font-size:2.4rem;text-align:right;overflow-x:auto;white-space:nowrap;padding:8px 2px;font-variant-numeric:tabular-nums}
+#expr{min-height:1.4em}
+#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#keys button{font-size:1.4rem;padding:14px 0}
+.unit{display:grid;grid-template-columns:1.8em minmax(0,1fr) minmax(0,1fr) 4.4em auto;gap:6px;align-items:center;margin-top:8px}
+.unit.single{grid-template-columns:1.8em minmax(0,1fr) minmax(0,1fr) 5.5em}
+.unit input{margin:0;padding:9px 6px}
+.unit .hb{text-align:right;font-weight:700;font-size:.95rem}
+.hb small{display:block;font-weight:400;color:var(--sub)}
+.checks label{display:flex;align-items:center;gap:3px;margin:0;font-size:.8rem;white-space:nowrap}
+.checks input{width:auto;margin:0}
+.head{font-size:.85rem;color:var(--sub)}
+.bar{display:flex;justify-content:space-between;align-items:center}
+.bar button{padding:6px 10px;font-size:.85rem}
+#log{list-style:none;max-height:220px;overflow-y:auto}
+#log li{text-align:right;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#ratio{margin:0;flex:1.4}
+[hidden]{display:none!important}
+body{padding-top:0}
+header{position:sticky;top:0;z-index:10;background:var(--bg);padding:8px 0;margin-bottom:4px}
+header nav{margin:0}
+#reset{display:block;margin:0 0 6px auto;padding:5px 7px;line-height:0;color:#d32f2f}
+</style>
+</head>
+<body>
+<main>
+<header>
+<button id="reset" aria-label="입력값 모두 지우기" title="입력값 모두 지우기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+<nav id="nav">
+  <button class="on">기본</button><button>폭/M</button><button>주름</button><button>민자↔나비</button><button>블라인드</button>
+</nav>
+</header>
+
+<section class="page on">
+  <div class="card">
+    <div class="note" id="expr"></div>
+    <div id="screen">0</div>
+    <div id="keys"></div>
+  </div>
+  <div class="card">
+    <div class="bar"><h2>계산 기록</h2><button id="wipe">지우기</button></div>
+    <ul id="log"></ul>
+  </div>
+</section>
+
+<section class="page">
+  <div class="card">
+    <h2>폭 계산기</h2>
+    <label>가로 (cm)<input id="pw" inputmode="decimal"></label>
+    <label>주름 배수</label>
+    <div class="row" id="pm"><button class="on">1.5</button><button>1.6</button><button>1.7</button><button>1.8</button></div>
+    <div class="result" id="pr">- 폭</div>
+    <div class="note">가로 × 배수 ÷ 130</div>
+  </div>
+  <div class="card">
+    <h2>M 계산기</h2>
+    <label>가로 (cm)<input id="mw" inputmode="decimal"></label>
+    <div class="result" id="mr">- M</div>
+    <div class="note">(가로 ÷ 80 × 14 + 가로) × 0.01</div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="card">
+    <h2>민자 계산기</h2>
+    <label>가로 (cm)<input id="fw" inputmode="decimal"></label>
+    <label>폭수<input id="fn" inputmode="decimal"></label>
+    <div class="result" id="fr">- cm</div>
+    <div class="note">가로 ÷ 폭수</div>
+  </div>
+  <div class="card">
+    <h2>속지 계산기</h2>
+    <label>가로 (cm)<input id="sw" inputmode="decimal"></label>
+    <label>M수<input id="sm" inputmode="decimal"></label>
+    <div class="result" id="sr">- cm</div>
+    <div class="note">80 ÷ (M수 ÷ 가로) × 0.01</div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="card">
+    <h2>민자 ↔ 나비 단가 변환</h2>
+    <div class="row"><button id="bN" class="on">나비주름</button><button id="bF">민자주름</button></div>
+    <label><span id="plabel"></span><input id="price" inputmode="numeric"></label>
+    <div id="rbox" hidden>
+      <label for="ratio">변환할 나비주름 배수</label>
+      <div class="row"><input id="ratio" inputmode="decimal" value="1.8"><button class="q" data-v="1.8">1.8배</button><button class="q" data-v="2">2배</button></div>
+    </div>
+    <div class="result" id="cr"></div>
+    <div class="note" id="dir"></div>
+    <div class="note" id="cf"></div>
+    <div id="mbox" hidden>
+      <label>나비주름 M수<input id="meter" inputmode="decimal"></label>
+      <div class="result" id="pok">- 폭</div>
+      <div class="note">M수 × 나비주름 배수 ÷ 130 × 100</div>
+    </div>
+    <div class="note" id="cwid" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="card">
+    <h2>블라인드 HB 계산기</h2>
+    <label>창 종류<select id="cnt"></select></label>
+    <div id="units"></div>
+    <div class="result" id="total">합계 0.00 HB</div>
+    <div class="note">가로 × 세로 × 0.0001 (cm 기준)</div>
+  </div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const num=v=>parseFloat(String(v).replace(/,/g,''))||0;
+
+/* 탭 */
+const tabs=[...$('nav').children], pages=document.querySelectorAll('.page');
+tabs.forEach((t,i)=>t.onclick=()=>tabs.forEach((b,j)=>{
+  b.classList.toggle('on',i===j); pages[j].classList.toggle('on',i===j);
+}));
+
+/* 1. 기본 계산기 (곱셈·나눗셈 먼저) */
+let cur='0', terms=[], fresh=false;
+const clean=n=>isFinite(n)?String(+n.toPrecision(12)):'오류';
+function solve(t){
+  const a=[+t[0]];
+  for(let i=1;i<t.length;i+=2){
+    const o=t[i], n=+t[i+1];
+    if(o==='×')a.push(a.pop()*n);
+    else if(o==='÷')a.push(a.pop()/n);
+    else a.push(o==='−'?-n:n);
+  }
+  return a.reduce((x,y)=>x+y,0);
+}
+function press(k){
+  if(cur==='오류'&&k!=='C'){cur='0';terms=[];}
+  if(k==='C'){cur='0';terms=[];fresh=false;$('expr').textContent='';}
+  else if(/^\d+$/.test(k)){
+    if(fresh||cur==='0'){cur=String(+k);fresh=false;}
+    else if(cur.length<15)cur+=k;
+  }else if(k==='.'){
+    if(fresh){cur='0.';fresh=false;}else if(!cur.includes('.'))cur+='.';
+  }else if(k==='⌫'){
+    if(!fresh)cur=cur.slice(0,-1)||'0';
+    if(cur==='-')cur='0';
+  }else if(k==='%'){
+    const op=terms[terms.length-1];
+    cur=clean(op==='+'||op==='−'?solve(terms.slice(0,-1))*(+cur)/100:(+cur)/100);fresh=false;
+  }else if(k==='='){
+    if(terms.length){
+      const text=[...terms,cur].join(' ');
+      cur=clean(solve([...terms,cur]));
+      $('expr').textContent=text+' =';
+      const li=document.createElement('li');li.textContent=`${text} = ${cur}`;$('log').prepend(li);
+      terms=[];fresh=true;
+    }
+  }else{
+    if(fresh&&terms.length)terms[terms.length-1]=k;
+    else terms.push(cur,k);
+    fresh=true;$('expr').textContent=terms.join(' ');
+  }
+  $('screen').textContent=cur;
+}
+$('wipe').onclick=()=>$('log').textContent='';
+['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','00','0','.','='].forEach(k=>{
+  const b=document.createElement('button');b.textContent=k;b.onclick=()=>press(k);
+  if('÷×−+='.includes(k))b.className='on';
+  $('keys').appendChild(b);
+});
+
+/* 2, 3. 폭 / M / 민자 / 속지 */
+function update(){
+  const pw=num($('pw').value), mw=num($('mw').value);
+  const fw=num($('fw').value), fn=num($('fn').value);
+  const sw=num($('sw').value), sm=num($('sm').value);
+  $('pr').textContent=(pw?(pw*num($('pm').querySelector('.on').textContent)/130).toFixed(2):'-')+' 폭';
+  $('mr').textContent=(mw?((mw/80*14+mw)*0.01).toFixed(2):'-')+' M';
+  $('fr').textContent=(fw&&fn?(fw/fn).toFixed(1):'-')+' cm';
+  $('sr').textContent=(sw&&sm?(80/(sm/sw)*0.01).toFixed(1):'-')+' cm';
+}
+['pw','mw','fw','fn','sw','sm'].forEach(id=>$(id).oninput=update);
+[...$('pm').children].forEach(b=>b.onclick=()=>{
+  [...$('pm').children].forEach(x=>x.classList.toggle('on',x===b));update();
+});
+
+/* 4. 단가 변환 */
+let base='N';
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+function convert(){
+  const n=base==='N', r=n?1.8:num($('ratio').value), p=num($('price').value);
+  $('bN').classList.toggle('on',n);$('bF').classList.toggle('on',!n);
+  $('dir').textContent=n?'나비주름(M당) → 민자주름(1폭당)':'민자주름(1폭당) → 나비주름(M당)';
+  $('plabel').textContent=n?'M당 금액 (1.8배 기준)':'폭당 금액 (1폭 130cm)';
+  $('rbox').hidden=$('mbox').hidden=n;
+  const m=num($('meter').value);
+  $('pok').textContent=(!n&&m>0&&r>0?(m*r/130*100).toFixed(1):'-')+' 폭';
+  const ok=r>0&&p>0;
+  $('cr').textContent=ok?won(n?p*1.3/r:p*r/1.3):'-';
+  $('cf').textContent=ok?(n?`${won(p)} × 1.3 ÷ ${r}`:`${won(p)} × ${r} ÷ 1.3`):'';
+  $('cwid').textContent=r>0?`1폭(130cm)당 완성 너비: ${r}배 기준 약 ${(130/r).toFixed(1)}cm`:'배수를 입력해 주세요';
+}
+$('bN').onclick=()=>{base='N';convert();};
+$('bF').onclick=()=>{base='F';convert();};
+$('ratio').oninput=$('meter').oninput=convert;
+$('price').oninput=e=>{
+  const d=e.target.value.replace(/\D/g,'');
+  e.target.value=d?Number(d).toLocaleString('ko-KR'):'';
+  convert();
+};
+document.querySelectorAll('.q').forEach(b=>b.onclick=()=>{$('ratio').value=b.dataset.v;convert();});
+
+/* 5. 블라인드 */
+let units=[{w:'',h:'',own:false,mode:''}];
+for(let i=1;i<=10;i++)$('cnt').add(new Option(i===1?'단창':i+'연창',i));
+function hbUpdate(){
+  let sum=0;
+  const multi=units.length>1;
+  units.forEach((u,i)=>{
+    const raw=num(u.w)*num(u.h)/10000;
+    const x=+raw.toFixed(6); /* 소수 오차 제거 */
+    const v=!multi?raw:u.mode==='up'?Math.ceil(x*2)/2:u.mode==='down'?Math.floor(x*2)/2:raw;
+    sum+=v;
+    $('hb'+i).innerHTML=`${v.toFixed(2)}${multi&&u.mode?`<small>원 ${raw.toFixed(2)}</small>`:''}`;
+  });
+  $('total').textContent=`합계 ${sum.toFixed(2)} HB`;
+}
+function draw(){
+  const multi=units.length>1, cls=multi?'unit':'unit single';
+  $('units').innerHTML=`<div class="${cls} head"><span></span><span>가로</span><span>세로</span><span>HB</span></div>`+
+  units.map((u,i)=>`<div class="${cls}"><b>${i+1}</b>
+    <input inputmode="decimal" aria-label="${i+1}번 가로" data-i="${i}" data-k="w">
+    <input inputmode="decimal" aria-label="${i+1}번 세로" data-i="${i}" data-k="h">
+    <div class="hb" id="hb${i}"></div>${multi?`<div class="checks">
+    <label><input type="checkbox" data-i="${i}" data-m="up" ${u.mode==='up'?'checked':''}>올림</label>
+    <label><input type="checkbox" data-i="${i}" data-m="down" ${u.mode==='down'?'checked':''}>내림</label></div>`:''}</div>`).join('');
+  $('units').querySelectorAll('[data-k]').forEach(el=>el.value=units[el.dataset.i][el.dataset.k]);
+  hbUpdate();
+}
+$('units').oninput=e=>{
+  const {i,k,m}=e.target.dataset, u=units[i];
+  if(m){
+    u.mode=e.target.checked?m:'';
+    $('units').querySelectorAll(`[data-i="${i}"][data-m]`).forEach(c=>c.checked=c.dataset.m===u.mode);
+  }else{
+    u[k]=e.target.value;
+    if(k==='h'){
+      u.own=u.h!=='';
+      units.forEach((x,j)=>{
+        if(j!=i&&!x.own){x.h=u.h;$('units').querySelector(`[data-i="${j}"][data-k="h"]`).value=u.h;}
+      });
+    }
+  }
+  hbUpdate();
+};
+$('cnt').onchange=e=>{
+  const n=+e.target.value;
+  const h=(units.find(u=>u.own)||units[0]).h;
+  while(units.length<n)units.push({w:'',h,own:false,mode:''});
+  units.length=n;
+  draw();
+};
+
+/* 전체 지우기 (계산 기록은 유지) */
+$('reset').onclick=()=>{
+  document.querySelectorAll('main input').forEach(el=>{el.value='';el.checked=false;});
+  $('ratio').value='1.8';
+  press('C');
+  [...$('pm').children].forEach((b,i)=>b.classList.toggle('on',i===0));
+  base='N';
+  $('cnt').value='1';
+  units=[{w:'',h:'',own:false,mode:''}];
+  update();convert();draw();
+};
+
+/* 배수 칸을 비우고 나가면 1.8로 복원 */
+$('ratio').onblur=()=>{if(!num($('ratio').value)){$('ratio').value='1.8';convert();}};
+
+update();convert();draw();
+</script>
+</body>
+</html>
