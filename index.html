@@ -126,6 +126,7 @@ header nav{margin:0}
   <div class="card">
     <h2>블라인드 HB 계산기</h2>
     <label>창 종류<select id="cnt"></select></label>
+    <div id="minbox" class="row" hidden><button data-min="1.5">기본 1.5HB</button><button data-min="2">기본 2HB</button></div>
     <div id="units"></div>
     <div class="result" id="total">합계 0.00 HB</div>
     <div class="note">가로 × 세로 × 0.0001 (cm 기준)</div>
@@ -234,7 +235,7 @@ $('price').oninput=e=>{
 document.querySelectorAll('.q').forEach(b=>b.onclick=()=>{$('ratio').value=b.dataset.v;convert();});
 
 /* 5. 블라인드 */
-let units=[{w:'',h:'',own:false,mode:''}];
+let units=[{w:'',h:'',own:false,mode:''}], minHB=0;
 for(let i=1;i<=10;i++)$('cnt').add(new Option(i===1?'단창':i+'연창',i));
 function hbUpdate(){
   let sum=0;
@@ -242,14 +243,16 @@ function hbUpdate(){
   units.forEach((u,i)=>{
     const raw=num(u.w)*num(u.h)/10000;
     const x=+raw.toFixed(6); /* 소수 오차 제거 */
-    const v=!multi?raw:u.mode==='up'?Math.ceil(x*2)/2:u.mode==='down'?Math.floor(x*2)/2:raw;
+    let v=!multi?raw:u.mode==='up'?Math.ceil(x*2)/2:u.mode==='down'?Math.floor(x*2)/2:raw;
+    if(multi&&raw>0)v=Math.max(v,minHB); /* 기본 HB 적용 */
     sum+=v;
-    $('hb'+i).innerHTML=`${v.toFixed(2)}${multi&&u.mode?`<small>원 ${raw.toFixed(2)}</small>`:''}`;
+    $('hb'+i).innerHTML=`${v.toFixed(2)}${multi&&(u.mode||v!==raw)?`<small>원 ${raw.toFixed(2)}</small>`:''}`;
   });
   $('total').textContent=`합계 ${sum.toFixed(2)} HB`;
 }
 function draw(){
   const multi=units.length>1, cls=multi?'unit':'unit single';
+  $('minbox').hidden=!multi;
   $('units').innerHTML=`<div class="${cls} head"><span></span><span>가로</span><span>세로</span><span>HB</span></div>`+
   units.map((u,i)=>`<div class="${cls}"><b>${i+1}</b>
     <input inputmode="decimal" aria-label="${i+1}번 가로" data-i="${i}" data-k="w">
@@ -276,6 +279,13 @@ $('units').oninput=e=>{
   }
   hbUpdate();
 };
+function setMin(v){
+  minHB=v;
+  [...$('minbox').children].forEach(b=>b.classList.toggle('on',+b.dataset.min===v));
+  hbUpdate();
+}
+/* 다시 누르면 해제 */
+[...$('minbox').children].forEach(b=>b.onclick=()=>setMin(minHB===+b.dataset.min?0:+b.dataset.min));
 $('cnt').onchange=e=>{
   const n=+e.target.value;
   const h=(units.find(u=>u.own)||units[0]).h;
@@ -293,7 +303,7 @@ $('reset').onclick=()=>{
   base='N';
   $('cnt').value='1';
   units=[{w:'',h:'',own:false,mode:''}];
-  update();convert();draw();
+  update();convert();draw();setMin(0);
 };
 
 /* 배수 칸을 비우고 나가면 1.8로 복원 */
